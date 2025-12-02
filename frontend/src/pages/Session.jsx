@@ -107,6 +107,8 @@ function Session() {
           <select value={language} onChange={handleLanguageChange}>
             <option value="javascript">JavaScript</option>
             <option value="python">Python</option>
+            <option value="sql">SQL</option>
+            <option value="java">Java</option>
           </select>
           <button onClick={copySessionLink}>📋 Copy Link</button>
         </div>

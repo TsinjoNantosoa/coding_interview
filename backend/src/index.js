@@ -34,9 +34,16 @@ app.get('/api/health', (req, res) => {
 
 app.post('/api/sessions', (req, res) => {
   const sessionId = uuidv4();
+  const defaultCode = {
+    javascript: '// Start coding here...\nconsole.log("Hello World!");',
+    python: '# Start coding here...\nprint("Hello World!")',
+    sql: '-- Start coding here...\nSELECT * FROM users;',
+    java: '// Start coding here...\npublic class Main {\n  public static void main(String[] args) {\n    System.out.println("Hello World!");\n  }\n}'
+  };
+  
   sessions.set(sessionId, {
     id: sessionId,
-    code: '// Start coding here...',
+    code: defaultCode.javascript,
     language: 'javascript',
     users: [],
     createdAt: new Date()

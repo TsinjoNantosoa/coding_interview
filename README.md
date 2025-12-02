@@ -6,8 +6,9 @@
 
 - ✅ **Create & Share Links**: Generate unique session links for candidates
 - ✅ **Real-Time Collaboration**: Multiple users can edit code simultaneously
-- ✅ **Syntax Highlighting**: Support for JavaScript and Python with Monaco Editor
-- ✅ **Code Execution**: Run code safely in the browser using WebAssembly (Pyodide for Python)
+- ✅ **Syntax Highlighting**: Support for JavaScript, Python, SQL, and Java with Monaco Editor
+- ✅ **Code Execution**: Run JavaScript and Python (with numpy, pandas, matplotlib) in the browser using WebAssembly (Pyodide)
+- ✅ **Data Science Libraries**: Python comes with numpy, pandas, and matplotlib pre-loaded
 - ✅ **Live Updates**: See changes from all participants in real-time via WebSocket
 
 ## Tech Stack
