@@ -4,6 +4,9 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { v4 as uuidv4 } from 'uuid';
+import fs from 'fs'
+import path from 'path'
+import { exec } from 'child_process'
 
 dotenv.config();
 
@@ -58,6 +61,54 @@ app.get('/api/sessions/:sessionId', (req, res) => {
   }
   res.json(session);
 });
+
+// Execute Java code inside an isolated Docker container
+app.post('/api/execute/java', async (req, res) => {
+  const { code } = req.body || {}
+  if (!code) return res.status(400).json({ error: 'No code provided' })
+
+  // Require the main class to be Main for simplicity
+  if (!/class\s+Main\s*/.test(code)) {
+    return res.status(400).json({ error: 'Java code must define a public class Main with main method' })
+  }
+
+  const id = uuidv4()
+  const workDir = path.join('/tmp', `java-run-${id}`)
+  try {
+    fs.mkdirSync(workDir, { recursive: true })
+    const filePath = path.join(workDir, 'Main.java')
+    fs.writeFileSync(filePath, code)
+
+    // Run inside Docker using openjdk image. Requires Docker installed on host.
+    // Resource limits and no network for safety.
+    // Use a reliable JDK image. `openjdk:17` may not be available on all registries,
+    // fallback to `eclipse-temurin:17-jdk` which is commonly available.
+    const image = process.env.JAVA_RUNNER_IMAGE || 'eclipse-temurin:17-jdk'
+    const cmd = `docker run --rm --network none --memory 256m --cpus=0.5 -v ${workDir}:/workspace -w /workspace ${image} bash -c "javac Main.java 2> compile.err || true; if [ -s compile.err ]; then cat compile.err; exit 2; fi; timeout 5s java Main"`
+
+    exec(cmd, { timeout: 20000, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
+      // Clean up directory
+      try { fs.rmSync(workDir, { recursive: true, force: true }) } catch (e) {}
+
+      if (error) {
+        // Distinguish compile error (exit code 2) from runtime timeout
+        if (error.killed) {
+          return res.json({ success: false, error: 'Execution timed out' })
+        }
+        // If exit code 2, treat stdout as compile errors
+        if (error.code === 2) {
+          return res.json({ success: false, compile: (stdout || stderr).toString() })
+        }
+        return res.json({ success: false, error: (stderr || stdout || error.message).toString() })
+      }
+
+      return res.json({ success: true, output: stdout })
+    })
+  } catch (err) {
+    try { fs.rmSync(workDir, { recursive: true, force: true }) } catch (e) {}
+    return res.status(500).json({ error: err.message })
+  }
+})
 
 // WebSocket handling
 io.on('connection', (socket) => {

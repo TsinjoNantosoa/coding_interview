@@ -109,11 +109,35 @@ sys.stdout = StringIO()
   }
 
   const runJava = () => {
-    try {
-      onOutput(`Java Editor - Syntax validation only\n\nYour Java code:\n${code}\n\n✓ Java syntax highlighting enabled\n\nNote: Java execution requires a JVM backend.`)
-    } catch (error) {
-      onOutput(`Error: ${error.message}`)
-    }
+    (async () => {
+      try {
+        setLoading(true)
+        onOutput('Compiling and running Java... (requires Docker on server)')
+
+        const response = await fetch('/api/execute/java', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code })
+        })
+
+        const data = await response.json()
+        if (!data) {
+          onOutput('No response from execution service')
+        } else if (!data.success) {
+          if (data.compile) {
+            onOutput(`Compilation error:\n${data.compile}`)
+          } else {
+            onOutput(`Execution error:\n${data.error || JSON.stringify(data)}`)
+          }
+        } else {
+          onOutput(data.output || 'Program completed (no output)')
+        }
+      } catch (err) {
+        onOutput(`Error: ${err.message}`)
+      } finally {
+        setLoading(false)
+      }
+    })()
   }
 
   const handleRun = () => {

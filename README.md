@@ -117,6 +117,23 @@ docker run -p 3000:3000 coding-interview-platform
 
 Access at `http://localhost:3000`
 
+### Java execution (optional)
+
+The project supports executing Java code via a backend runner that uses Docker to compile and run submitted Java code in an isolated container (`openjdk:17`).
+
+- Requirements: Docker must be installed and the backend process must have permission to run Docker.
+- For safety the runner disables network access inside the container, sets memory and CPU limits, and limits execution time.
+- To enable Java execution, simply call the `POST /api/execute/java` endpoint with a JSON body `{ "code": "<your Java code>" }`.
+
+Example (curl):
+```bash
+curl -X POST http://localhost:3000/api/execute/java \\
+  -H "Content-Type: application/json" \\
+  -d '{"code": "public class Main { public static void main(String[] args) { System.out.println(\"Hello\"); } }"}'
+```
+
+Security note: Running arbitrary code on the server has risks. The Docker-based approach mitigates many risks but please only run in a trusted environment or add further sandboxing controls (user namespaces, seccomp, additional resource caps) before exposing publicly.
+
 ## Usage
 
 1. Open the application in your browser
