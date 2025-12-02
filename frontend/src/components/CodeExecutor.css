@@ -1,0 +1,21 @@
+.code-executor {
+  padding: 15px;
+  border-bottom: 1px solid #444;
+  background-color: #252526;
+}
+
+.run-button {
+  width: 100%;
+  padding: 12px;
+  font-size: 1rem;
+  background-color: #16825d;
+}
+
+.run-button:hover:not(:disabled) {
+  background-color: #1a9d6d;
+}
+
+.run-button:disabled {
+  background-color: #555;
+  cursor: not-allowed;
+}
