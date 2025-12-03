@@ -41,11 +41,24 @@ function CodeExecutor({ code, language, onOutput }) {
 
   const runJavaScript = () => {
     try {
-      // Capture console.log output
+      // Capture console.log and console.error output
       const logs = []
       const originalLog = console.log
+      const originalError = console.error
+      const originalWarn = console.warn
+      
       console.log = (...args) => {
         logs.push(args.map(arg => 
+          typeof arg === 'object' ? JSON.stringify(arg, null, 2) : String(arg)
+        ).join(' '))
+      }
+      console.error = (...args) => {
+        logs.push('ERROR: ' + args.map(arg => 
+          typeof arg === 'object' ? JSON.stringify(arg, null, 2) : String(arg)
+        ).join(' '))
+      }
+      console.warn = (...args) => {
+        logs.push('WARN: ' + args.map(arg => 
           typeof arg === 'object' ? JSON.stringify(arg, null, 2) : String(arg)
         ).join(' '))
       }
@@ -54,13 +67,15 @@ function CodeExecutor({ code, language, onOutput }) {
       // eslint-disable-next-line no-eval
       const result = eval(code)
       
-      // Restore console.log
+      // Restore console methods
       console.log = originalLog
+      console.error = originalError
+      console.warn = originalWarn
 
       const output = logs.length > 0 ? logs.join('\n') : String(result)
       onOutput(output === 'undefined' ? 'Code executed successfully (no output)' : output)
     } catch (error) {
-      onOutput(`Error: ${error.message}`)
+      onOutput(`JavaScript Error: ${error.name}: ${error.message}\n${error.stack || ''}`)
     }
   }
 
@@ -79,22 +94,34 @@ function CodeExecutor({ code, language, onOutput }) {
         pyodide._packagesLoaded = true
       }
       
-      // Capture stdout
+      // Check if code uses input() - Pyodide doesn't support stdin in browser
+      if (code.includes('input(')) {
+        onOutput('⚠️  Warning: input() is not supported in browser Python.\n\nPyodide runs in the browser and cannot read from stdin.\nTo test code with input(), replace input() calls with hardcoded values:\n\nExample:\n  # nom = input("Quel est ton nom ? ")\n  nom = "Alice"  # hardcoded for testing\n  print("Bonjour", nom, "!")')
+        setLoading(false)
+        return
+      }
+      
+      // Capture stdout and stderr
       await pyodide.runPythonAsync(`
 import sys
 from io import StringIO
 sys.stdout = StringIO()
+sys.stderr = StringIO()
       `)
 
       // Run user code
       await pyodide.runPythonAsync(code)
 
-      // Get output
-      const output = await pyodide.runPythonAsync('sys.stdout.getvalue()')
+      // Get output and errors
+      const stdout = await pyodide.runPythonAsync('sys.stdout.getvalue()')
+      const stderr = await pyodide.runPythonAsync('sys.stderr.getvalue()')
       
+      const output = (stdout + (stderr ? '\nErrors:\n' + stderr : '')).trim()
       onOutput(output || 'Code executed successfully (no output)')
     } catch (error) {
-      onOutput(`Error: ${error.message}`)
+      // Extract Python traceback if available
+      const errorMsg = error.message || String(error)
+      onOutput(`Python Error:\n${errorMsg}`)
     } finally {
       setLoading(false)
     }
@@ -102,9 +129,23 @@ sys.stdout = StringIO()
 
   const runSQL = () => {
     try {
-      onOutput(`SQL Editor - Syntax validation only\n\nYour SQL query:\n${code}\n\n✓ SQL syntax highlighting enabled\n\nNote: To execute SQL, connect to a database backend.`)
+      // Basic SQL syntax validation
+      const trimmed = code.trim()
+      if (!trimmed) {
+        onOutput('⚠️  Empty SQL query. Please write a SQL statement.')
+        return
+      }
+      
+      // Check for common SQL keywords
+      const sqlKeywords = /^\s*(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|WITH|SHOW|DESCRIBE)/i
+      if (!sqlKeywords.test(trimmed)) {
+        onOutput('⚠️  SQL syntax check: Query should start with a valid SQL keyword (SELECT, INSERT, UPDATE, etc.)')
+        return
+      }
+      
+      onOutput(`✓ SQL Syntax Check Passed\n\nYour SQL query:\n${code}\n\n📝 Note: This is a syntax-only editor.\nTo execute SQL queries, you need to:\n- Connect to a database (PostgreSQL, MySQL, SQLite, etc.)\n- Or use an online SQL sandbox\n- Or run queries via a backend API endpoint\n\nFor testing, consider using:\n• SQLite in the browser (sql.js library)\n• Mock data with in-memory tables`)
     } catch (error) {
-      onOutput(`Error: ${error.message}`)
+      onOutput(`SQL Error: ${error.message}`)
     }
   }
 
@@ -112,6 +153,14 @@ sys.stdout = StringIO()
     (async () => {
       try {
         setLoading(true)
+        
+        // Basic validation: check if code contains public class Main
+        if (!/class\s+Main\s*{/.test(code)) {
+          onOutput('⚠️  Java code must contain:\n  public class Main {\n    public static void main(String[] args) {\n      // your code\n    }\n  }\n\nThe class must be named "Main" for the runner to compile it.')
+          setLoading(false)
+          return
+        }
+        
         onOutput('Compiling and running Java... (requires Docker on server)')
 
         const response = await fetch('/api/execute/java', {
@@ -120,20 +169,33 @@ sys.stdout = StringIO()
           body: JSON.stringify({ code })
         })
 
+        if (!response.ok) {
+          const text = await response.text()
+          // Check if response is HTML (common error page)
+          if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
+            onOutput(`Server Error (${response.status}):\nThe server returned an HTML error page instead of JSON.\nThis usually means the request payload was invalid or the server encountered an error.\n\nPlease check:\n- Your code syntax\n- Server logs for details`)
+            setLoading(false)
+            return
+          }
+          onOutput(`HTTP Error ${response.status}: ${text}`)
+          setLoading(false)
+          return
+        }
+
         const data = await response.json()
         if (!data) {
           onOutput('No response from execution service')
         } else if (!data.success) {
           if (data.compile) {
-            onOutput(`Compilation error:\n${data.compile}`)
+            onOutput(`❌ Compilation Error:\n${data.compile}`)
           } else {
-            onOutput(`Execution error:\n${data.error || JSON.stringify(data)}`)
+            onOutput(`❌ Execution Error:\n${data.error || JSON.stringify(data)}`)
           }
         } else {
-          onOutput(data.output || 'Program completed (no output)')
+          onOutput(`✓ Execution successful:\n\n${data.output || '(no output)'}`)
         }
       } catch (err) {
-        onOutput(`Error: ${err.message}`)
+        onOutput(`Java Runner Error: ${err.message}\n\nPossible causes:\n- Backend server is not running\n- Network error\n- Docker not available on server`)
       } finally {
         setLoading(false)
       }
