@@ -141,7 +141,11 @@ function Session() {
           />
           <div className="output">
             <h3>Output</h3>
-            <pre>{output || 'Run code to see output...'}</pre>
+            {output && output.includes('<table') ? (
+              <div dangerouslySetInnerHTML={{ __html: output }} />
+            ) : (
+              <pre>{output || 'Run code to see output...'}</pre>
+            )}
           </div>
         </div>
       </div>

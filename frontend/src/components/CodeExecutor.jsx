@@ -258,22 +258,42 @@ sys.stderr = StringIO()
             if (values.length === 0) {
               results.push('Query executed successfully (no rows returned)')
             } else {
-              // Format results as table
-              let output = `\n📊 Query Results (${values.length} row${values.length > 1 ? 's' : ''}):\n\n`
+              // Format results as HTML table
+              let output = `<div class="sql-result">
+<div class="sql-result-header">📊 Query Results (${values.length} row${values.length > 1 ? 's' : ''})</div>
+<div class="sql-table-wrapper">
+<table class="sql-table">
+<thead>
+<tr>`
               
-              // Header
-              output += columns.join(' | ') + '\n'
-              output += columns.map(() => '---').join(' | ') + '\n'
+              // Header columns
+              columns.forEach(col => {
+                output += `<th>${col}</th>`
+              })
+              output += `</tr>
+</thead>
+<tbody>`
               
-              // Rows (limit to first 50 for display)
-              const displayRows = values.slice(0, 50)
+              // Rows (limit to first 100 for display)
+              const displayRows = values.slice(0, 100)
               displayRows.forEach(row => {
-                output += row.map(val => val === null ? 'NULL' : String(val)).join(' | ') + '\n'
+                output += '<tr>'
+                row.forEach(val => {
+                  const cellValue = val === null ? '<span class="null-value">NULL</span>' : String(val)
+                  output += `<td>${cellValue}</td>`
+                })
+                output += '</tr>\n'
               })
               
-              if (values.length > 50) {
-                output += `\n... and ${values.length - 50} more rows`
+              output += `</tbody>
+</table>
+</div>`
+              
+              if (values.length > 100) {
+                output += `<div class="sql-result-footer">... and ${values.length - 100} more rows</div>`
               }
+              
+              output += `</div>`
               
               results.push(output)
             }
