@@ -7,7 +7,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:3000',
+        // Allow overriding backend URL via BACKEND_URL env var when starting Vite
+        target: process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 5000}`,
         changeOrigin: true
       }
     }
