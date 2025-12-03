@@ -75,31 +75,43 @@ console.log("Object:", obj);
 
 ---
 
-## SQL ✓
+## SQL ✓ (NOW EXECUTES REAL QUERIES!)
 
-### Example 1: SELECT (Syntax Check)
+### Example 1: SELECT (Executes on in-browser SQLite)
 ```sql
 SELECT * FROM users WHERE age > 18;
 ```
 
-### Example 2: JOIN (Syntax Check)
+### Example 2: JOIN (Real execution with sample data)
 ```sql
-SELECT u.name, o.order_date
+SELECT u.name, o.order_date, o.total
 FROM users u
 JOIN orders o ON u.id = o.user_id
 WHERE o.status = 'completed';
 ```
 
-### Example 3: CREATE TABLE (Syntax Check)
+### Example 3: Aggregation (Real execution)
 ```sql
-CREATE TABLE products (
-  id INT PRIMARY KEY,
-  name VARCHAR(100),
-  price DECIMAL(10, 2)
-);
+SELECT city, COUNT(*) as user_count 
+FROM users 
+GROUP BY city 
+ORDER BY user_count DESC;
 ```
 
-**Note:** SQL editor only validates syntax. To execute queries, you need a database connection.
+### Example 4: Multiple statements
+```sql
+INSERT INTO users (name, email, age, city, country)
+VALUES ('Test User', 'test@example.com', 35, 'Paris', 'France');
+
+SELECT * FROM users WHERE email = 'test@example.com';
+```
+
+**Note:** SQL now executes in-browser using SQLite (sql.js). Sample database includes:
+- `users` table (8 sample users)
+- `products` table (8 sample products)
+- `orders` table (8 sample orders)
+
+See `SQL_EXAMPLES.md` for complete list of sample queries!
 
 ---
 
